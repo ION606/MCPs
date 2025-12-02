@@ -21,9 +21,13 @@ class FastMail:
 			node = tree
 
 			for part in parts:
-				if part not in node:
-					node[part] = {}
-				node = node[part]
+				if not 'children' in node:
+					node['children'] = {}
+
+				if part not in node['children']:
+					node['children'][part] = {}
+
+				node = node['children'][part]
 
 		return tree
 
@@ -81,7 +85,7 @@ class FastMail:
 			"body": body
 		}
 
-	# not hidden
+	# not hidden (wow)
 
 	def getMailBoxes(self):
 		boxDict = dict()
@@ -90,10 +94,30 @@ class FastMail:
 		if status == 'OK':
 			boxDict = self.__build_tree(str(m).split(" ")
 			                            for m in mailboxes if m is not None)
+
+			fullDict = {};
+   
+			for box in boxDict['children']:
+				fullDict[box] = boxDict['children'][box]
+				try:
+					self.__fsinst.select(box, True)
+     
+					s2, [unread] = self.__fsinst.uid('SEARCH', "UNSEEN")
+
+					if s2 == "OK" and len(unread) > 0:
+						fullDict[box]['unread_ids'] = unread.decode().split(' ')
+					else:
+						fullDict[box]['unread_ids'] = []
+
+					self.__fsinst.unselect()
+				except Exception as e:
+					print("UNREAD ERROR:", e)
+					fullDict[box]['unread_ids'] = []
 		else:
 			print("Failed to list mailboxes:", status, mailboxes)
+			return {}
 
-		return boxDict
+		return fullDict
 
 #
 

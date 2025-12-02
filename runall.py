@@ -1,5 +1,5 @@
 import asyncio
-import loadenv  # LEAVEME
+import init  # LEAVEME
 import os
 from fastmcp import FastMCP
 
@@ -12,21 +12,9 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, JSONResponse
 
 from mail.index import mcp as mail_mcp
-import uvicorn
-
-
-auth = GitHubProvider(
-    client_id=os.environ["GITHUB_CLIENT_ID"],
-    client_secret=os.environ["GITHUB_CLIENT_SECRET"],
-    base_url=os.environ["PUBLIC_BASE_URL"],
-)
+from auth import auth
 
 main = FastMCP("UnifiedServer", auth=auth)
-auth = GitHubProvider(
-    client_id=os.environ["GITHUB_CLIENT_ID"],
-    client_secret=os.environ["GITHUB_CLIENT_SECRET"],
-    base_url=os.environ["PUBLIC_BASE_URL"]
-)
 
 
 # create ASGI app with CORS

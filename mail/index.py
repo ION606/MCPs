@@ -14,8 +14,8 @@ def listInboxes():
 
 
 @mcp.tool
-def getMailInBox(box: str):
-    return c.getMailFromBox(box)
+def getMailInBox(box: str, query="ALL", start=0, limit=25):
+    return c.getMailFromBox(box, query, start, limit)
 
 
 @mcp.tool
