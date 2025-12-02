@@ -1,4 +1,5 @@
 import os
+import secrets
 import time
 from typing import Any, Mapping
 
@@ -6,6 +7,7 @@ from cryptography.fernet import Fernet
 from fastmcp.server.auth.handlers.authorize import (
     AuthorizationHandler as FastMCPAuthorizationHandler,
 )
+from fastmcp.server.auth.auth import AccessToken
 from fastmcp.server.auth.providers.github import GitHubProvider
 from fastmcp.utilities.logging import get_logger
 from key_value.aio.stores.redis import RedisStore
@@ -105,6 +107,37 @@ class AutoRegisteringAuthorizationHandler(FastMCPAuthorizationHandler):
 
 
 class AutoRegisteringGitHubProvider(GitHubProvider):
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        api_key_login: str | None = None,
+        api_key_scopes: list[str] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        self.api_key = api_key
+        self.api_key_login = api_key_login
+        self.api_key_scopes = api_key_scopes
+        super().__init__(**kwargs)
+
+    async def verify_token(self, token: str) -> AccessToken | None:  # type: ignore[override]
+        if self.api_key and secrets.compare_digest(token, self.api_key):
+            login = self.api_key_login or "api-key"
+            scopes = self.api_key_scopes or self.required_scopes or []
+            return AccessToken(
+                token=token,
+                client_id=login,
+                scopes=scopes,
+                expires_at=None,
+                claims={
+                    "sub": login,
+                    "login": login,
+                    "auth_method": "api_key",
+                },
+            )
+
+        return await super().verify_token(token)
+
     def get_routes(self, mcp_path: str | None = None) -> list[Route]:
         routes = super().get_routes(mcp_path)
         patched_routes: list[Route] = []
@@ -135,7 +168,23 @@ class AutoRegisteringGitHubProvider(GitHubProvider):
         return patched_routes
 
 
+_api_key_scopes = [
+    scope
+    for scope in (os.environ.get("MCP_API_KEY_SCOPES") or "").replace(",", " ").split()
+    if scope
+] or None
+_allowed_login_candidates = [
+    item.strip()
+    for item in (os.environ.get("ALLOWED_LOGINS") or "").split(",")
+    if item.strip()
+]
+_default_api_key_login = _allowed_login_candidates[0] if _allowed_login_candidates else "ION606"
+_api_key_login = os.environ.get("MCP_API_KEY_LOGIN") or _default_api_key_login
+
 auth = AutoRegisteringGitHubProvider(
+    api_key=os.environ.get("MCP_API_KEY"),
+    api_key_login=_api_key_login,
+    api_key_scopes=_api_key_scopes,
     client_id=os.environ["GITHUB_CLIENT_ID"],
     client_secret=os.environ["GITHUB_CLIENT_SECRET"],
     base_url=os.environ["PUBLIC_BASE_URL"],  # https://mcps.ion606.dev
